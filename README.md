@@ -1,4 +1,4 @@
-# duckdb-tpcds-to-parquet
+# duckdb-tpcds-generator
 
 Generate TPC-DS benchmark data using DuckDB and export to Parquet format. A simple way to generate big data for testing and development.
 

@@ -27,7 +27,7 @@ wheels = [
 ]
 
 [[package]]
-name = "duckdb-tpcds-to-parquet"
+name = "duckdb-tpcds-generator"
 version = "1.0.0"
 source = { virtual = "." }
 dependencies = [

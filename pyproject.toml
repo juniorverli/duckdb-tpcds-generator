@@ -1,5 +1,5 @@
 [project]
-name = "duckdb-tpcds-to-parquet"
+name = "duckdb-tpcds-generator"
 version = "1.0.0"
 description = "Generate TPC-DS benchmark data using DuckDB and export to Parquet."
 authors = [
