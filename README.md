@@ -4,7 +4,7 @@ Generates the 24 TPC-DS benchmark tables with DuckDB and writes each table to it
 
 ## Why
 
-TPC-DS is a widely used decision-support benchmark schema. DuckDB ships a `tpcds` extension that generates the data at any scale factor. This tool runs that generator in one command and exports the result as Parquet, so you can produce realistic test data without installing other tools.
+TPC-DS is a widely used decision-support benchmark schema. DuckDB ships a `tpcds` extension that generates the data at the scale factor you choose. This tool runs that generator in one command and exports the result as Parquet, so you can produce realistic test data without installing other tools.
 
 ## What it does
 
