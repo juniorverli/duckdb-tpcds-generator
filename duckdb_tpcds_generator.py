@@ -1,9 +1,12 @@
+"""Generate TPC-DS tables with DuckDB and export each table to a Parquet file."""
+
 import argparse
-import duckdb
 import os
 import sys
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
+
+import duckdb
 
 DEFAULT_OUTPUT_DIR = "tpcds_data"
 DEFAULT_SCALE_FACTOR = 1
@@ -33,15 +36,17 @@ def parse_args(argv=None) -> argparse.Namespace:
         description="Generate TPC-DS data with DuckDB and export it to Parquet."
     )
     parser.add_argument(
-        "-s", "--scale-factor",
+        "-s",
+        "--scale-factor",
         type=_scale_factor_arg,
         default=None,
         help="TPC-DS scale factor, e.g. 1, 10, 0.01 "
-             "(env: SCALE_FACTOR; prompts if unset and stdin is a TTY, "
-             f"otherwise {DEFAULT_SCALE_FACTOR})",
+        "(env: SCALE_FACTOR; prompts if unset and stdin is a TTY, "
+        f"otherwise {DEFAULT_SCALE_FACTOR})",
     )
     parser.add_argument(
-        "-o", "--output-dir",
+        "-o",
+        "--output-dir",
         default=None,
         help=f"Directory for the Parquet files (env: OUTPUT_DIR; default: {DEFAULT_OUTPUT_DIR})",
     )
@@ -68,15 +73,15 @@ def resolve_scale_factor(cli_value):
 
 
 def get_scale_factor() -> float:
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("TPC-DS DATA GENERATOR")
-    print("="*70)
+    print("=" * 70)
     print("\nScale Factor Reference:")
     print("  1    = ~1 GB    (Development/Testing)")
     print("  10   = ~10 GB   (Small benchmarks)")
     print("  100  = ~100 GB  (Medium benchmarks)")
     print("  1000 = ~1 TB    (Large benchmarks)")
-    print("="*70)
+    print("=" * 70)
 
     while True:
         try:
@@ -85,22 +90,25 @@ def get_scale_factor() -> float:
                 return 1
             scale = parse_scale_factor(sf)
             if scale <= 0:
-                print("⚠ Scale factor must be positive. Please try again.")
+                print("WARNING: Scale factor must be positive. Please try again.")
                 continue
             if scale > 10000:
-                confirm = input(f"⚠ Scale factor {scale} will generate ~{scale} GB. Continue? (y/n): ")
-                if confirm.lower() != 'y':
+                confirm = input(
+                    f"WARNING: Scale factor {scale} will generate ~{scale} GB. Continue? (y/n): "
+                )
+                if confirm.lower() != "y":
                     continue
             return scale
         except ValueError:
-            print("⚠ Invalid input. Please enter a number.")
+            print("WARNING: Invalid input. Please enter a number.")
         except KeyboardInterrupt:
             print("\n\nOperation cancelled by user.")
-            exit(0)
+            sys.exit(0)
+
 
 def create_directory(path: str) -> None:
     Path(path).mkdir(parents=True, exist_ok=True)
-    print(f"✓ Directory '{path}' created/verified")
+    print(f"Directory '{path}' created/verified")
 
 
 def log_progress(message: str, level: str = "INFO") -> None:
@@ -113,7 +121,7 @@ def install_tpcds_extension(conn: duckdb.DuckDBPyConnection) -> None:
         log_progress("Installing TPC-DS extension...")
         conn.execute("INSTALL tpcds;")
         conn.execute("LOAD tpcds;")
-        log_progress("✓ TPC-DS extension loaded successfully")
+        log_progress("TPC-DS extension loaded successfully")
     except Exception as e:
         log_progress(f"Error loading TPC-DS extension: {e}", "ERROR")
         raise
@@ -132,7 +140,7 @@ def list_tpcds_tables(conn: duckdb.DuckDBPyConnection, scale_factor: float) -> l
         """).fetchall()
 
         tables = [row[0] for row in result]
-        log_progress(f"✓ Schema generated: {len(tables)} tables found")
+        log_progress(f"Schema generated: {len(tables)} tables found")
         return tables
 
     except Exception as e:
@@ -141,10 +149,7 @@ def list_tpcds_tables(conn: duckdb.DuckDBPyConnection, scale_factor: float) -> l
 
 
 def export_table(
-    conn: duckdb.DuckDBPyConnection,
-    table: str,
-    output_dir: str,
-    compression: str
+    conn: duckdb.DuckDBPyConnection, table: str, output_dir: str, compression: str
 ) -> dict:
     try:
         file_path = os.path.join(output_dir, f"{table}.parquet")
@@ -164,7 +169,7 @@ def export_table(
         size_mb = os.path.getsize(file_path) / (1024 * 1024)
 
         log_progress(
-            f"✓ '{table}' exported: {size_mb:.2f} MB "
+            f"'{table}' exported: {size_mb:.2f} MB "
             f"in {duration:.2f}s ({count:,} records)"
         )
 
@@ -172,21 +177,18 @@ def export_table(
             "table": table,
             "records": count,
             "size_mb": size_mb,
-            "duration_s": duration
+            "duration_s": duration,
         }
 
-    except Exception as e:
-        log_progress(f"✗ Error exporting '{table}': {e}", "ERROR")
-        return {
-            "table": table,
-            "error": str(e)
-        }
+    except Exception as e:  # noqa: BLE001 - one failed table must not stop the others
+        log_progress(f"Error exporting '{table}': {e}", "ERROR")
+        return {"table": table, "error": str(e)}
 
 
 def generate_report(statistics: list, scale_factor: float, output_dir: str) -> None:
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("FINAL REPORT - TPC-DS GENERATION")
-    print("="*70)
+    print("=" * 70)
 
     total_records = sum(s.get("records", 0) for s in statistics)
     total_size = sum(s.get("size_mb", 0) for s in statistics)
@@ -204,12 +206,12 @@ def generate_report(statistics: list, scale_factor: float, output_dir: str) -> N
     print(f"Directory: {output_dir}/")
 
     if error_tables > 0:
-        print("\n⚠ Tables with errors:")
+        print("\nWARNING: Tables with errors:")
         for s in statistics:
             if "error" in s:
                 print(f"  • {s['table']}: {s['error']}")
 
-    print("="*70 + "\n")
+    print("=" * 70 + "\n")
 
 
 def main(argv=None):
@@ -245,7 +247,7 @@ def main(argv=None):
 
         generate_report(statistics, scale_factor, output_dir)
 
-        log_progress("✓ TPC-DS generation completed successfully!")
+        log_progress("TPC-DS generation completed successfully!")
 
     except Exception as e:
         log_progress(f"Fatal error during execution: {e}", "ERROR")

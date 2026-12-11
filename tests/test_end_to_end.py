@@ -7,7 +7,7 @@ afterwards; no credentials are needed.
 import duckdb
 import pytest
 
-import tpcds_generator
+import duckdb_tpcds_generator
 
 SCALE_FACTOR = "0.01"
 
@@ -52,12 +52,16 @@ def output_dir(tmp_path_factory):
     with pytest.MonkeyPatch.context() as mp:
         mp.delenv("SCALE_FACTOR", raising=False)
         mp.delenv("OUTPUT_DIR", raising=False)
-        tpcds_generator.main(["--scale-factor", SCALE_FACTOR, "--output-dir", str(out)])
+        duckdb_tpcds_generator.main(
+            ["--scale-factor", SCALE_FACTOR, "--output-dir", str(out)]
+        )
     return out
 
 
 def row_count(path) -> int:
-    return duckdb.execute("SELECT COUNT(*) FROM read_parquet(?)", [str(path)]).fetchone()[0]
+    return duckdb.execute(
+        "SELECT COUNT(*) FROM read_parquet(?)", [str(path)]
+    ).fetchone()[0]
 
 
 def test_writes_one_parquet_file_per_tpcds_table(output_dir):

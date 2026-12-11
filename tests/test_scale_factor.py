@@ -4,8 +4,8 @@ import sys
 
 import pytest
 
-import tpcds_generator
-from tpcds_generator import (
+import duckdb_tpcds_generator
+from duckdb_tpcds_generator import (
     DEFAULT_SCALE_FACTOR,
     parse_args,
     parse_scale_factor,
@@ -36,6 +36,7 @@ def clean_env(monkeypatch):
 
 
 # --- parse_scale_factor -----------------------------------------------------
+
 
 @pytest.mark.parametrize(
     ("text", "expected"),
@@ -70,6 +71,7 @@ def test_parse_scale_factor_rejects_non_positive_and_infinite(text):
 
 # --- command-line parsing ---------------------------------------------------
 
+
 def test_cli_scale_factor_and_output_dir_are_parsed():
     args = parse_args(["--scale-factor", "0.01", "--output-dir", "out"])
     assert args.scale_factor == 0.01
@@ -90,6 +92,7 @@ def test_cli_rejects_invalid_scale_factor(capsys):
 
 
 # --- resolve_scale_factor: CLI > SCALE_FACTOR env > default (non-TTY) -------
+
 
 def test_cli_wins_over_env(monkeypatch):
     monkeypatch.setenv("SCALE_FACTOR", "10")
@@ -122,9 +125,11 @@ def test_invalid_env_exits_with_a_clear_message(monkeypatch):
         resolve_scale_factor(None)
 
 
-def test_default_is_used_when_nothing_is_set_and_stdin_is_not_a_tty(monkeypatch, capsys):
+def test_default_is_used_when_nothing_is_set_and_stdin_is_not_a_tty(
+    monkeypatch, capsys
+):
     use_stdin(monkeypatch, tty=False)
-    monkeypatch.setattr(tpcds_generator, "get_scale_factor", must_not_prompt)
+    monkeypatch.setattr(duckdb_tpcds_generator, "get_scale_factor", must_not_prompt)
 
     assert resolve_scale_factor(None) == DEFAULT_SCALE_FACTOR
 
@@ -135,15 +140,16 @@ def test_default_is_used_when_nothing_is_set_and_stdin_is_not_a_tty(monkeypatch,
 
 # --- resolve_scale_factor: interactive prompt (TTY only) --------------------
 
+
 def test_tty_prompts_when_nothing_is_set(monkeypatch):
     use_stdin(monkeypatch, tty=True)
-    monkeypatch.setattr(tpcds_generator, "get_scale_factor", lambda: 7)
+    monkeypatch.setattr(duckdb_tpcds_generator, "get_scale_factor", lambda: 7)
     assert resolve_scale_factor(None) == 7
 
 
 def test_tty_does_not_prompt_when_cli_or_env_is_given(monkeypatch):
     use_stdin(monkeypatch, tty=True)
-    monkeypatch.setattr(tpcds_generator, "get_scale_factor", must_not_prompt)
+    monkeypatch.setattr(duckdb_tpcds_generator, "get_scale_factor", must_not_prompt)
 
     monkeypatch.setenv("SCALE_FACTOR", "10")
     assert resolve_scale_factor(None) == 10
