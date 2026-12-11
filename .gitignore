@@ -1,4 +1,9 @@
-.venv
-tpcds_data
+.venv/
 __pycache__/
+*.pyc
 .pytest_cache/
+.ruff_cache/
+tpcds_data/
+data/
+*.parquet
+.env

@@ -14,8 +14,8 @@ WORKDIR /app
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --locked --no-dev --no-install-project
 
-COPY tpcds_generator.py ./
+COPY duckdb_tpcds_generator.py ./
 
 VOLUME /data
 
-ENTRYPOINT ["python", "tpcds_generator.py"]
+ENTRYPOINT ["python", "duckdb_tpcds_generator.py"]
