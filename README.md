@@ -84,6 +84,20 @@ Edit this constant in `tpcds_generator.py`:
 COMPRESSION = "snappy"    # Compression: snappy, gzip, zstd
 ```
 
+## Tests
+
+The test suite uses [pytest](https://docs.pytest.org/), which is a dev dependency managed by uv:
+
+```bash
+uv sync --locked
+uv run pytest
+```
+
+- `tests/test_scale_factor.py` covers scale-factor parsing and the resolution order: command-line argument, then `SCALE_FACTOR`, then the default when stdin is not a terminal.
+- `tests/test_end_to_end.py` generates a small data set (scale factor `0.01`) in a temporary directory, then reads every Parquet file back with DuckDB and checks that it is non-empty.
+
+The tests need no cloud credentials. The end-to-end test downloads the DuckDB `tpcds` extension the first time it runs, so that run needs network access; the extension is cached afterwards. GitHub Actions runs the suite on every push and pull request (see `.github/workflows/tests.yml`).
+
 ## Author
 
 **Dionei Junior (juniorverli)**
