@@ -1,13 +1,73 @@
+import argparse
 import duckdb
 import os
+import sys
 from pathlib import Path
 from datetime import datetime
 
-OUTPUT_DIR = "tpcds_data"
+DEFAULT_OUTPUT_DIR = "tpcds_data"
+DEFAULT_SCALE_FACTOR = 1
 COMPRESSION = "snappy"
 
 
-def get_scale_factor() -> int:
+def parse_scale_factor(value: str) -> float:
+    """Parse a positive scale factor (e.g. 1, 10, 0.01)."""
+    try:
+        scale = float(value)
+    except ValueError:
+        raise ValueError(f"invalid scale factor: {value!r}") from None
+    if not scale > 0 or scale == float("inf"):
+        raise ValueError(f"scale factor must be a positive number: {value!r}")
+    return int(scale) if scale == int(scale) else scale
+
+
+def _scale_factor_arg(value: str) -> float:
+    try:
+        return parse_scale_factor(value)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
+
+
+def parse_args(argv=None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Generate TPC-DS data with DuckDB and export it to Parquet."
+    )
+    parser.add_argument(
+        "-s", "--scale-factor",
+        type=_scale_factor_arg,
+        default=None,
+        help="TPC-DS scale factor, e.g. 1, 10, 0.01 "
+             "(env: SCALE_FACTOR; prompts if unset and stdin is a TTY, "
+             f"otherwise {DEFAULT_SCALE_FACTOR})",
+    )
+    parser.add_argument(
+        "-o", "--output-dir",
+        default=None,
+        help=f"Directory for the Parquet files (env: OUTPUT_DIR; default: {DEFAULT_OUTPUT_DIR})",
+    )
+    return parser.parse_args(argv)
+
+
+def resolve_scale_factor(cli_value):
+    """CLI argument, then SCALE_FACTOR env var, then prompt (TTY only), then default."""
+    if cli_value is not None:
+        return cli_value
+    env_value = os.environ.get("SCALE_FACTOR", "").strip()
+    if env_value:
+        try:
+            return parse_scale_factor(env_value)
+        except ValueError as e:
+            sys.exit(f"Error: SCALE_FACTOR: {e}")
+    if sys.stdin.isatty():
+        return get_scale_factor()
+    log_progress(
+        f"No scale factor given and stdin is not a TTY; using default {DEFAULT_SCALE_FACTOR}",
+        "WARNING",
+    )
+    return DEFAULT_SCALE_FACTOR
+
+
+def get_scale_factor() -> float:
     print("\n" + "="*70)
     print("TPC-DS DATA GENERATOR")
     print("="*70)
@@ -23,8 +83,8 @@ def get_scale_factor() -> int:
             sf = input("\nEnter TPC-DS Scale Factor (default: 1): ").strip()
             if sf == "":
                 return 1
-            scale = int(sf)
-            if scale < 1:
+            scale = parse_scale_factor(sf)
+            if scale <= 0:
                 print("⚠ Scale factor must be positive. Please try again.")
                 continue
             if scale > 10000:
@@ -59,7 +119,7 @@ def install_tpcds_extension(conn: duckdb.DuckDBPyConnection) -> None:
         raise
 
 
-def list_tpcds_tables(conn: duckdb.DuckDBPyConnection, scale_factor: int) -> list:
+def list_tpcds_tables(conn: duckdb.DuckDBPyConnection, scale_factor: float) -> list:
     try:
         log_progress(f"Generating TPC-DS schema with scale_factor={scale_factor}...")
         conn.execute(f"CALL dsdgen(sf={scale_factor});")
@@ -123,7 +183,7 @@ def export_table(
         }
 
 
-def generate_report(statistics: list, scale_factor: int) -> None:
+def generate_report(statistics: list, scale_factor: float, output_dir: str) -> None:
     print("\n" + "="*70)
     print("FINAL REPORT - TPC-DS GENERATION")
     print("="*70)
@@ -141,7 +201,7 @@ def generate_report(statistics: list, scale_factor: int) -> None:
     print(f"Total records: {total_records:,}")
     print(f"Total size: {total_size:.2f} MB")
     print(f"Total time: {total_duration:.2f}s")
-    print(f"Directory: {OUTPUT_DIR}/")
+    print(f"Directory: {output_dir}/")
 
     if error_tables > 0:
         print("\n⚠ Tables with errors:")
@@ -152,13 +212,15 @@ def generate_report(statistics: list, scale_factor: int) -> None:
     print("="*70 + "\n")
 
 
-def main():
-    scale_factor = get_scale_factor()
+def main(argv=None):
+    args = parse_args(argv)
+    scale_factor = resolve_scale_factor(args.scale_factor)
+    output_dir = args.output_dir or os.environ.get("OUTPUT_DIR") or DEFAULT_OUTPUT_DIR
 
     log_progress("Starting TPC-DS data generation")
-    log_progress(f"Settings: SF={scale_factor}, DIR={OUTPUT_DIR}, COMP={COMPRESSION}")
+    log_progress(f"Settings: SF={scale_factor}, DIR={output_dir}, COMP={COMPRESSION}")
 
-    create_directory(OUTPUT_DIR)
+    create_directory(output_dir)
 
     conn = duckdb.connect(database=":memory:")
 
@@ -177,11 +239,11 @@ def main():
         statistics = []
         for i, table in enumerate(tables, 1):
             log_progress(f"[{i}/{len(tables)}] Processing '{table}'...")
-            result = export_table(conn, table, OUTPUT_DIR, COMPRESSION)
+            result = export_table(conn, table, output_dir, COMPRESSION)
             statistics.append(result)
             print("-" * 70)
 
-        generate_report(statistics, scale_factor)
+        generate_report(statistics, scale_factor, output_dir)
 
         log_progress("✓ TPC-DS generation completed successfully!")
 

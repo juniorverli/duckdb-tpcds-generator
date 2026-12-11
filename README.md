@@ -5,26 +5,39 @@ Generate TPC-DS benchmark data using DuckDB and export to Parquet format. A simp
 ## Requirements
 
 - Python >= 3.14
-- Poetry (for dependency management)
+- [uv](https://docs.astral.sh/uv/) for dependency management
+- Docker (optional)
 
 ## Installation
 
 ```bash
-poetry install
+uv sync --locked
 ```
 
 ## Usage
 
-Run the script:
-
 ```bash
-poetry run python tpcds_generator.py
+uv run python tpcds_generator.py --scale-factor 1
 ```
 
-The script will prompt you for a scale factor:
+| Argument | Environment variable | Default | Description |
+|----------|----------------------|---------|-------------|
+| `-s`, `--scale-factor` | `SCALE_FACTOR` | prompt, or `1` | TPC-DS scale factor. Fractional values such as `0.01` are accepted. |
+| `-o`, `--output-dir` | `OUTPUT_DIR` | `tpcds_data` | Directory where the Parquet files are written. |
+
+The command-line argument takes precedence over the environment variable. If no scale factor is given and stdin is a terminal, the script prompts for one:
 
 ```
 Enter TPC-DS Scale Factor (default: 1):
+```
+
+If no scale factor is given and stdin is not a terminal (Docker, CI), the script uses `1` and logs a warning.
+
+Examples:
+
+```bash
+uv run python tpcds_generator.py -s 0.01 -o out
+SCALE_FACTOR=10 OUTPUT_DIR=/mnt/data uv run python tpcds_generator.py
 ```
 
 ### Scale Factor Reference
@@ -36,16 +49,38 @@ Enter TPC-DS Scale Factor (default: 1):
 | 100 | ~100 GB | Medium benchmarks |
 | 1000 | ~1 TB | Large benchmarks |
 
+## Docker
+
+Build the image:
+
+```bash
+docker build -t tpcds-to-parquet .
+```
+
+Run it with a mounted volume. The image writes to `/data` by default and uses the script as its entrypoint, so arguments go directly after the image name:
+
+```bash
+mkdir -p data
+docker run --rm -v "$PWD/data:/data" tpcds-to-parquet --scale-factor 0.01
+```
+
+The scale factor can also be passed as an environment variable:
+
+```bash
+docker run --rm -e SCALE_FACTOR=10 -v "$PWD/data:/data" tpcds-to-parquet
+```
+
+Files written by the container are owned by root unless you pass `--user "$(id -u):$(id -g)"` (the mounted directory must be writable by that user). The container needs network access on first run because DuckDB downloads the `tpcds` extension.
+
 ## Output
 
-Generated Parquet files are saved in the `tpcds_data/` directory.
+Generated Parquet files, one per table, are saved in `tpcds_data/` by default (`/data` in the Docker image). Use `--output-dir` or `OUTPUT_DIR` to change it.
 
 ## Configuration
 
-Edit these constants in `tpcds_generator.py`:
+Edit this constant in `tpcds_generator.py`:
 
 ```python
-OUTPUT_DIR = "tpcds_data"        # Output directory
 COMPRESSION = "snappy"    # Compression: snappy, gzip, zstd
 ```
 

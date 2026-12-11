@@ -1,0 +1,9 @@
+.git
+.gitignore
+.venv
+__pycache__
+*.pyc
+tpcds_data
+.dockerignore
+Dockerfile
+README.md
