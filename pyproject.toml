@@ -10,3 +10,13 @@ requires-python = ">=3.14"
 dependencies = [
     "duckdb>=1.4.3,<2.0.0"
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The generator is a standalone script, not an installed package, so make it importable from tests.
+pythonpath = ["."]
